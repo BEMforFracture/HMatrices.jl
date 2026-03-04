@@ -126,7 +126,7 @@ function _aca_partial(K, irange, jrange, atol, rmax, rtol, istart, buffer_ = not
 		# compute next row by row <-- K[i+ishift,jrange] - R[i,:]
 		getblock!(b, Kadj, jrange, i + ishift)
 		for k in 1:r
-			axpy!(-adjoint(A[k][i]), B[k], b)
+			@inbounds axpy!(-adjoint(A[k][i]), B[k], b)
 			# for j in eachindex(row)
 			#     row[j] = row[j] - B[k][j]*adjoint(A[k][i])
 			# end
@@ -160,7 +160,7 @@ function _aca_partial(K, irange, jrange, atol, rmax, rtol, istart, buffer_ = not
 			# compute next col by col <-- K[irange,j+jshift] - R[:,j]
 			getblock!(a, K, irange, j + jshift)
 			for k in 1:r
-				axpy!(-adjoint(B[k][j]), A[k], a)
+				@inbounds axpy!(-adjoint(B[k][j]), A[k], a)
 				# for i in eachindex(col)
 				#     col[i] = col[i] - A[k][i]*adjoint(B[k][j])
 				# end

@@ -64,7 +64,7 @@ function assemble_hmatrix(
     kwargs...,
 )
     comp = PartialACA(; rtol, atol, rank)
-    adm = StrongAdmissibilityStd()
+    adm = StrongAdmissibilityStd(3.0)
     X = map(center, rowelements(K))
     Y = map(center, colelements(K))
     Xclt = ClusterTree(X)

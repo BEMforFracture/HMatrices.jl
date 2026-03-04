@@ -216,7 +216,7 @@ function assemble_hmatrix(
     K,
     rowtree,
     coltree;
-    adm = StrongAdmissibilityStd(3),
+    adm = StrongAdmissibilityStd(3.0),
     comp = PartialACA(),
     global_index = use_global_index(),
     threads = use_threads(),

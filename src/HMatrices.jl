@@ -50,7 +50,7 @@ end
 
 Default choice of whether threads will be used throughout the package.
 """
-use_threads() = true
+use_threads() = false
 
 """
 	use_global_index()::Bool

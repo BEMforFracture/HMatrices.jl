@@ -35,7 +35,7 @@ Used to split a `ClusterTree` in half along the largest axis. The children boxes
 are shrank to tighly fit the data.
 """
 Base.@kwdef struct GeometricSplitter <: AbstractSplitter
-    nmax::Int = 50
+    nmax::Int = 200
 end
 
 function should_split(node::ClusterTree, depth, splitter::GeometricSplitter)
