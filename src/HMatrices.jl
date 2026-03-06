@@ -58,7 +58,7 @@ use_threads() = false
 Default choice of whether operations will use the global indexing system
 throughout the package.
 """
-use_global_index() = true
+use_global_index() = false
 
 include("utils.jl")
 include("hyperrectangle.jl")

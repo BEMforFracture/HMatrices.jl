@@ -95,7 +95,7 @@ function _cholesky!(M::HermitianHMatrix, compressor, threads, bufs = nothing)
     return M
 end
 
-function LinearAlgebra.ldiv!(A::HChol, y::AbstractVector; global_index = true)
+function LinearAlgebra.ldiv!(A::HChol, y::AbstractVector; global_index = use_global_index())
     p = A.factors # underlying data
     ctree = coltree(p)
     rtree = rowtree(p)

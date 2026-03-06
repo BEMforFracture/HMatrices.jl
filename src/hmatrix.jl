@@ -169,7 +169,7 @@ given in the global indexing system (see [`HMatrix`](@ref) for more
 information); otherwise the *local* indexing system induced by the row and
 columns trees are used.
 """
-Base.Matrix(hmat::HTypes; global_index = true) = Matrix{eltype(hmat)}(hmat; global_index)
+Base.Matrix(hmat::HTypes; global_index = use_global_index()) = Matrix{eltype(hmat)}(hmat; global_index)
 function Base.Matrix{T}(hmat::HTypes; global_index) where {T}
     M = zeros(T, size(hmat)...)
     piv = pivot(hmat)
@@ -221,6 +221,7 @@ function assemble_hmatrix(
     global_index = use_global_index(),
     threads = use_threads(),
     distributed = false,
+    correction_callback = nothing
 ) where {T}
     if distributed
         _assemble_hmat_distributed(K, rowtree, coltree; adm, comp, global_index, threads)
@@ -237,9 +238,9 @@ function assemble_hmatrix(
         global_index && (K = PermutedMatrix(K, loc2glob(rowtree), loc2glob(coltree)))
         # now assemble the data in the blocks
         if threads
-            _assemble_threads!(hmat, K, comp)
+            _assemble_threads!(hmat, K, comp, correction_callback)
         else
-            _assemble_cpu!(hmat, K, comp, ACABuffer(T))
+            _assemble_cpu!(hmat, K, comp, ACABuffer(T), correction_callback)
         end
     end
 end
@@ -300,19 +301,19 @@ using the compressor `comp`. This function assumes the structure of `hmat` has
 already been intialized, and therefore should not be called directly. See
 [`HMatrix`](@ref) information on constructors.
 """
-function _assemble_cpu!(hmat, K, comp, bufs)
+function _assemble_cpu!(hmat, K, comp, bufs, correction_callback = nothing)
     if isleaf(hmat) # base case
-        _process_leaf!(hmat, K, comp, bufs)
+        _process_leaf!(hmat, K, comp, bufs, correction_callback)
     else
         # recurse on children
         for child in children(hmat)
-            _assemble_cpu!(child, K, comp, bufs)
+            _assemble_cpu!(child, K, comp, bufs, correction_callback)
         end
     end
     return hmat
 end
 
-function _process_leaf!(leaf, K, comp, bufs)
+function _process_leaf!(leaf, K, comp, bufs, correction_callback = nothing)
     # for hermitian, the upper trianglar stores the data
     (leaf isa Adjoint || leaf isa Transpose) && (return leaf)
     H = if leaf isa Hermitian
@@ -326,7 +327,7 @@ function _process_leaf!(leaf, K, comp, bufs)
     if isadmissible(H)
         _assemble_sparse_block!(H, K, comp, bufs)
     else
-        _assemble_dense_block!(H, K)
+        _assemble_dense_block!(H, K; correction_callback = correction_callback)
     end
 end
 
@@ -337,7 +338,7 @@ Like [`_assemble_cpu!`](@ref), but uses threads to assemble the leaves. Note
 that the threads are spawned using `Threads.@spawn`, which means they are
 spawned on the same worker as the caller.
 """
-function _assemble_threads!(hmat, K, comp)
+function _assemble_threads!(hmat, K, comp, correction_callback = nothing)
     c = leaves(hmat)
     acc = Threads.Atomic{Int}(1)
     # spawn np workers to assemble the leaves in parallel
@@ -348,7 +349,7 @@ function _assemble_threads!(hmat, K, comp)
             while true
                 i = Threads.atomic_add!(acc, 1)
                 i > length(c) && break
-                _process_leaf!(c[i], K, comp, buf)
+                _process_leaf!(c[i], K, comp, buf, correction_callback)
             end
         end
     end
@@ -359,12 +360,16 @@ function _assemble_sparse_block!(hmat, K, comp, bufs)
     return hmat.data = comp(K, hmat.rowtree, hmat.coltree, bufs)
 end
 
-function _assemble_dense_block!(hmat, K)
+function _assemble_dense_block!(hmat, K; correction_callback = nothing)
     irange = rowrange(hmat)
     jrange = colrange(hmat)
     T = eltype(hmat)
     out = Matrix{T}(undef, length(irange), length(jrange))
-    getblock!(out, K, irange, jrange)
+    if !isnothing(correction_callback)
+        correction_callback(out, K, irange, jrange, hmat)
+    else
+        getblock!(out, K, irange, jrange)
+    end
     hmat.data = out
     return hmat
 end
@@ -534,7 +539,7 @@ function LinearAlgebra.axpy!(
     a,
     X::AbstractSparseArray{<:Any,<:Any,2},
     Y::HMatrix;
-    global_index = true,
+    global_index = use_global_index(),
 )
     rp = loc2glob(rowtree(Y))
     cp = loc2glob(coltree(Y))
